@@ -56,6 +56,14 @@ Helper Makefile
    run_basic_example:
      python examples/basic_example.py $(IFACE)
 
+   readme_html:
+     mkdir -p .build
+     python -m docutils --writer=html README.rst .build/README.html
+
+   developer_notes_html:
+     mkdir -p .build
+     python -m docutils --writer=html docs/developer_notes.rst .build/developer_notes.html
+
 Important notice, for the indentation tabs must be used!
 
 For the targets that need hardware you need to specify the adapter-id via the ``IFACE`` variable ether
