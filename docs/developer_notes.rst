@@ -86,3 +86,14 @@ To run the tests locally for all specified Python versions, independent of the o
 * Use ``tox run -c tox_pypi.ini -- --ifname="<your-nic-id>"`` to test pysoem downloaded from PyPI.
 
 Python versions not installed on your machine will be skipped.
+
+Release Procedure
+-----------------
+
+* Switch to the ``master`` branch.
+* Update the changelog (with comment ``-m "README: Update changelog for upcoming release"``).
+* Remove the pre-release version attribute at the end of the ``__version__`` inside ``src\pysoem\__init__.py`` and commit with ``-m "Bump version to release"``
+* Add a Git tag matching that ``__version__`` string, without a ``v`` prefix.
+* Push the tag to GitHub.
+* Create a new release on GitHub with the just pushed tag.
+* Bump the ``__version__`` and add ``-dev1`` as pre-release version attribute, then commit with ``-m "Bump version for next development cycle"``.
