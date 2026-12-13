@@ -326,7 +326,6 @@ cdef extern from "ethercat.h":
     
     int ecx_readstate(ecx_contextt *context)
     int ecx_writestate(ecx_contextt *context, uint16 slave)
-    uint16 ecx_statecheck(ecx_contextt *context, uint16 slave, uint16 reqstate, int timeout)
     
     int ecx_recover_slave(ecx_contextt *context, uint16 slave, int timeout)
     int ecx_reconfig_slave(ecx_contextt *context, uint16 slave, int timeout)
@@ -351,6 +350,7 @@ cdef extern from "ethercat.h":
 
 cdef extern from "ethercat.h" nogil:
     int ecx_config_init(ecx_contextt *context, uint8 usetable)
+    uint16 ecx_statecheck(ecx_contextt *context, uint16 slave, uint16 reqstate, int timeout)
     int ecx_send_processdata(ecx_contextt *context)
     int ecx_send_processdata_group(ecx_contextt *context, uint8 group)
     int ecx_send_overlap_processdata_group(ecx_contextt *context, uint8 group)

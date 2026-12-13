@@ -557,7 +557,18 @@ cdef class CdefMaster:
         with self._operation_context():
             return cpysoem.ecx_writestate(&self._ecx_contextt, 0)
         
-    def state_check(self, int expected_state, timeout=50000):
+    cdef uint16_t __state_check_nogil(self, uint16_t expected_state, int timeout):
+        """Check actual slave state without GIL."""
+        cdef uint16_t result
+
+        Py_INCREF(self)
+        with nogil:
+            result = cpysoem.ecx_statecheck(&self._ecx_contextt, 0, expected_state, timeout)
+        Py_DECREF(self)
+
+        return result
+
+    def state_check(self, int expected_state, timeout=50000, *, release_gil=None):
         """Check actual slave state.
         
         This is a blocking function.
@@ -566,11 +577,16 @@ cdef class CdefMaster:
         Args:
             expected_state (int): Requested state
             timeout (int): Timeout value in us
+            release_gil (:obj:`bool`, optional): True to wait for the state releasing the GIL,
+                so that other threads, like a process data thread, keep running. Defaults to False.
         
         Returns:
             int: Requested state, or found state after timeout
         """
+        release_gil = self.check_release_gil(release_gil)
         with self._operation_context():
+            if release_gil:
+                return self.__state_check_nogil(expected_state, timeout)
             return cpysoem.ecx_statecheck(&self._ecx_contextt, 0, expected_state, timeout)
 
     cdef int __send_processdata_nogil(self, cpysoem.uint8 group):
@@ -1165,9 +1181,33 @@ cdef class CdefSlave:
         with self._master._operation_context():
             return cpysoem.ecx_writestate(self._ecx_contextt, self._pos)
         
-    def state_check(self, int expected_state, timeout=2000):
-        """Wait for the slave to reach the state that was requested."""
+    cdef uint16_t __state_check_nogil(self, uint16_t expected_state, int timeout):
+        """Wait for the slave to reach the requested state without GIL."""
+        cdef uint16_t result
+
+        Py_INCREF(self)
+        with nogil:
+            result = cpysoem.ecx_statecheck(self._ecx_contextt, self._pos, expected_state, timeout)
+        Py_DECREF(self)
+
+        return result
+
+    def state_check(self, int expected_state, timeout=2000, *, release_gil=None):
+        """Wait for the slave to reach the state that was requested.
+
+        Args:
+            expected_state (int): Requested state
+            timeout (int): Timeout value in us
+            release_gil (:obj:`bool`, optional): True to wait for the state releasing the GIL,
+                so that other threads, like a process data thread, keep running. Defaults to False.
+
+        Returns:
+            int: Requested state, or found state after timeout
+        """
+        release_gil = self._master.check_release_gil(release_gil=release_gil)
         with self._master._operation_context():
+            if release_gil:
+                return self.__state_check_nogil(expected_state, timeout)
             return cpysoem.ecx_statecheck(self._ecx_contextt, self._pos, expected_state, timeout)
         
     def reconfig(self, timeout=500):

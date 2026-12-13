@@ -1,4 +1,6 @@
 import dataclasses
+import threading
+import time
 
 import pytest
 
@@ -179,3 +181,46 @@ def test_release_gil(revert_global_settings):
     new_master = pysoem.Master()
     assert new_master.always_release_gil == 1
     assert master.always_release_gil == 0
+
+
+def _count_ticks_during(call):
+    """Run call() while another thread counts 1 ms ticks; return the tick count."""
+    ticks = 0
+    stop = threading.Event()
+
+    def ticker():
+        nonlocal ticks
+        while not stop.is_set():
+            ticks += 1
+            time.sleep(0.001)
+
+    thread = threading.Thread(target=ticker)
+    thread.start()
+    time.sleep(0.05)
+    before = ticks
+    try:
+        call()
+    finally:
+        during = ticks - before
+        stop.set()
+        thread.join()
+    return during
+
+
+@pytest.mark.parametrize("target", ["master", "slave"])
+def test_state_check_release_gil(pysoem_env, target):
+    """state_check(release_gil=True) lets other threads run while it waits (#190)."""
+    pysoem_env.config_init()
+    pysoem_env.config_map()
+    pysoem_env.go_to_op_state()
+
+    if target == "master":
+        obj = pysoem_env.get_master()
+    else:
+        obj = pysoem_env.get_slaves()[0]
+
+    # No slave enters BOOT here, so the call waits for its whole timeout (0.3 s).
+    ticks = _count_ticks_during(
+        lambda: obj.state_check(pysoem.BOOT_STATE, 300_000, release_gil=True)
+    )
+    assert ticks > 50, f"other threads only ran {ticks} times during state_check()"
